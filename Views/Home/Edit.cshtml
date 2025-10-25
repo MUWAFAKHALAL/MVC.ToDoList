@@ -1,0 +1,167 @@
+@using Task = MVC.ToDoList.Models.Task
+@model Task
+
+@{
+    ViewData["Title"] = "Edit Task";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-lg border-0 rounded-4">
+                <div class="card-header bg-warning bg-opacity-75 text-dark text-center">
+                    <h2 class="mb-0">Edit Task</h2>
+                </div>
+                <div class="card-body p-4">
+                    <div asp-validation-summary="All" class="alert alert-danger"></div>
+                    <form asp-action="Edit" method="post">
+                        <input type="hidden" asp-antiforgery-token="true" />
+                        <input type="hidden" name="Id" value="@Model.Id" />
+                        <input type="hidden" name="filterId" value="@ViewBag.FilterId" />
+                        <div class="mb-3">
+                            <label asp-for="Description" class="form-label fw-bold">Description</label>
+                            <input asp-for="Description" class="form-control" placeholder="Enter task description..." required />
+                            <span asp-validation-for="Description" class="text-danger"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Category</label>
+                            <div class="input-group">
+                                <input id="categoryInput" name="categoryName" class="form-control" placeholder="Type to add/select category..." value="@(Model.Category?.Name ?? "")" />
+                                <button type="button" id="addCategoryBtn" class="btn btn-outline-secondary">Add</button>
+                            </div>
+                            <!-- Chips Container: Shows existing categories as chips -->
+                            <div id="categoryChips" class="mt-2 d-flex flex-wrap gap-1">
+                                @foreach (var cat in ViewBag.Categories as List<MVC.ToDoList.Models.Category> ?? new List<MVC.ToDoList.Models.Category>())
+                                {
+                                    <span class="badge bg-light text-dark border rounded-pill px-2 py-1 position-relative chip-item" data-category-id="@cat.CategoryId" data-name="@cat.Name">
+                                        @cat.Name
+                                        <button type="button" class="btn btn-sm p-0 ms-1 text-danger border-0 bg-transparent delete-chip" style="line-height: 1;" onclick="deleteCategory('@cat.CategoryId', this.parentElement, '@cat.Name')">×</button>
+                                    </span>
+                                }
+                            </div>
+                            <input type="hidden" asp-for="CategoryId" value="@Model.CategoryId" />
+                            <small class="text-muted">Existing categories shown as chips. Type new one and click Add or press Enter. Delete with ×.</small>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="DueDate" class="form-label fw-bold">Due Date</label>
+                            <input asp-for="DueDate" class="form-control" type="date" id="dueDateInput" />
+                            <span asp-validation-for="DueDate" class="text-danger"></span>
+                            <small class="text-muted">Past dates will auto-set status to 'Delayed' unless completed.</small>
+                        </div>
+                        <!-- Warning Div for Past Date -->
+                        <div id="dueDateWarning" class="alert alert-warning mt-2" style="display: none;">
+                            <strong>Warning:</strong> This due date is in the past. The status will be set to 'Delayed'.
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="StatusId" class="form-label fw-bold">Status</label>
+                            <select asp-for="StatusId" class="form-select" id="statusIdSelect">
+                                <option value="">Select Status</option>
+                                @foreach (var status in ViewBag.Statuses as List<Status> ?? new List<Status>())
+                                {
+                                    <option value="@status.StatusId">@status.Name</option>
+                                }
+                            </select>
+                            <span asp-validation-for="StatusId" class="text-danger"></span>
+                        </div>
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-warning me-md-2">Update Task</button>
+                            <a asp-action="Index" asp-route-id="@ViewBag.FilterId" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const input = document.getElementById('categoryInput');
+        const addBtn = document.getElementById('addCategoryBtn');
+        const chipsContainer = document.getElementById('categoryChips');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+        // Add chip for new category
+        function addChip() {
+            const value = input.value.trim();
+            if (value) {
+                const existingChip = Array.from(chipsContainer.children).find(chip => 
+                    chip.dataset.name?.toLowerCase() === value.toLowerCase()
+                );
+                if (!existingChip) {
+                    const chip = document.createElement('span');
+                    chip.className = 'badge bg-info text-white border rounded-pill px-2 py-1 me-2 mb-1';
+                    chip.dataset.name = value;
+                    chip.innerHTML = `${value} <button type="button" class="btn btn-sm p-0 ms-1 text-white bg-transparent border-0" onclick="this.parentElement.remove();">×</button>`;
+                    chipsContainer.appendChild(chip);
+                    const hiddenId = document.querySelector('input[name="CategoryId"]');
+                    if (hiddenId) hiddenId.value = value.toLowerCase().replace(' ', '-');
+                }
+                input.value = '';
+            }
+        }
+
+        addBtn.addEventListener('click', addChip);
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addChip();
+            }
+        });
+
+
+        window.deleteCategory = function(categoryId, chipElement, name) {
+            if (confirm(`Delete ${name}?`)) {
+                const formData = new FormData();
+                formData.append('categoryId', categoryId);
+
+                fetch('/Home/DeleteCategory', {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': token,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                }).then(response => {
+                    if (response.ok) {
+                        chipElement.remove();
+                    } else {
+                        alert('Delete failed.');
+                    }
+                }).catch(err => {
+                    alert('Error: ' + err);
+                });
+            }
+        };
+    });
+
+    // JS for due date warning and status preview
+    document.addEventListener('DOMContentLoaded', function() {
+        const dueDateInput = document.getElementById('dueDateInput');
+        const warningDiv = document.getElementById('dueDateWarning');
+        const statusSelect = document.getElementById('statusIdSelect');
+        if (dueDateInput && warningDiv && statusSelect) {
+            dueDateInput.addEventListener('change', function() {
+                const dueDate = new Date(this.value);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                if (this.value && dueDate < today) {
+                    warningDiv.style.display = 'block'; // Show warning
+                    if (statusSelect.value !== 'completed') {
+                        statusSelect.value = 'delayed'; 
+                    }
+                } else {
+                    warningDiv.style.display = 'none'; // Hide
+                    if (statusSelect.value === 'delayed') {
+                        statusSelect.value = 'open'; // Reset
+                    }
+                }
+            });
+        }
+    });
+</script>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

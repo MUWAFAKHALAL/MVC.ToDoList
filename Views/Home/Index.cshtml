@@ -1,0 +1,139 @@
+﻿@using Task = MVC.ToDoList.Models.Task;
+
+@model IEnumerable<Task>
+
+<!-- Filters at Top -->
+<div class="filter-section">
+    <div class="row">
+        <div class="col-md-12">
+            <form asp-action="Filter" method="post">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Category:</label>
+                        <select name="filter" class="form-select"
+                                asp-items="@(new SelectList(ViewBag.Categories, "CategoryId", "Name", ViewBag.Filters.CategoryId))">
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Due:</label>
+                        <select name="filter" class="form-select"
+                                asp-items="@(new SelectList(ViewBag.DueFilters, "Key", "Value", ViewBag.Filters.Due))">
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Status:</label>
+                        <select name="filter" class="form-select"
+                                asp-items="@(new SelectList(ViewBag.Statuses, "StatusId", "Name", ViewBag.Filters.StatusId))">
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary me-2">Filter</button>
+                        <a asp-action="Index" asp-route-id="" class="btn btn-outline-secondary">Clear</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Actions Below Filters -->
+<div class="bulk-actions">
+    <div class="row justify-content-start">
+        <div class="col-auto">
+            <a asp-action="Add" class="btn btn-primary">Add New Task</a>
+        </div>
+        <div class="col-auto">
+            <form asp-action="DeleteComplete" method="post" asp-route-id="@ViewBag.Filters.FilterString" style="display: inline;">
+                <button type="submit" class="btn btn-danger" onclick="return confirm('Delete all completed tasks?');">Delete Completed Tasks</button>
+            </form>
+        </div>
+        <div class="col-auto">
+            <form asp-action="DeleteDelayed" method="post" asp-route-id="@ViewBag.Filters.FilterString" style="display: inline;">
+                <button type="submit" class="btn btn-warning" onclick="return confirm('Delete all delayed tasks?');">Delete Delayed Tasks</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Tasks as Light-Colored Cards -->
+@if (!Model.Any())
+{
+    <div class="text-center py-5">
+        <h4 class="text-muted">No tasks found. Add one to get started!</h4>
+    </div>
+}
+else
+{
+    <div class="row">
+        @foreach (Task task in Model)
+        {
+            string statusClass = task.StatusId switch
+            {
+                "open" => "bg-info bg-opacity-10 text-info",
+                "delayed" => "bg-warning bg-opacity-10 text-warning",
+                "completed" => "bg-success bg-opacity-10 text-success",
+                _ => "bg-secondary bg-opacity-10 text-secondary"
+            };
+            string overdueClass = task.Overdue ? "border-warning border-2" : "";
+            <div class="col-lg-4 col-md-6 mb-4">
+                <div class="card task-card h-100 border-light @(statusClass) @(overdueClass)">
+                    <div class="card-body">
+                        <h5 class="card-title">@task.Description</h5>
+                        <p class="card-text">
+                            <strong>Category:</strong> <span class="badge bg-light text-dark">@(task.Category?.Name ?? "None")</span><br />
+                            <strong>Due:</strong> <span class="badge bg-light text-dark">@task.DueDate?.ToShortDateString()</span><br />
+                            <strong>Status:</strong> <span class="badge @(task.StatusId == "open" ? "bg-info" : task.StatusId == "delayed" ? "bg-warning" : "bg-success") status-badge">@(task.Status?.Name ?? "Unknown")</span>
+                        </p>
+                    </div>
+                    <div class="card-footer bg-transparent border-0">
+                        @if (task.StatusId == "open")
+                        {
+                            <form asp-action="MarkComplete" method="post" asp-route-id="@ViewBag.Filters.FilterString" style="display: inline;">
+                                <input type="hidden" asp-antiforgery-token="true" />
+                                <button type="submit" class="btn btn-outline-info btn-sm" name="@nameof(Task.Id)" value="@task.Id">Mark Completed</button>
+                            </form>
+                        }
+                        <a asp-action="Edit" asp-route-id="@ViewBag.Filters.FilterString" asp-route-taskId="@task.Id" class="btn btn-outline-primary btn-sm ms-2">Edit</a>
+                        <form asp-action="Delete" method="post" asp-route-id="@ViewBag.Filters.FilterString" style="display: inline; margin-left: 5px;">
+                            <input type="hidden" asp-antiforgery-token="true" />
+                            <input type="hidden" name="taskId" value="@task.Id" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Delete @task.Description?');">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Feedback Messages (Global) -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Debug"] != null)
+{
+    <div class="alert alert-info mt-3">
+        <strong>Debug:</strong> @TempData["Debug"]
+    </div>
+}
+@if (TempData["Warning"] != null)
+{
+    <div class="alert alert-warning alert-dismissible fade show mt-3" role="alert">
+        @TempData["Warning"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
