@@ -6,6 +6,9 @@
 
 This app allows users to manage their todo lists effortlessly: register/login securely, add/edit/delete tasks, and track progress—all while maintaining data integrity and security best practices.
 
+<img width="1917" height="639" alt="image" src="https://github.com/user-attachments/assets/c3c3d8cc-1390-40fe-b9d2-59e77ad98fbe" />
+
+
 ### Key Features
 - **User Authentication & Authorization**: JWT tokens for secure login/register, with role-based access if extended.
 - **CRUD Operations**: Full todo item management with Entity Framework.
